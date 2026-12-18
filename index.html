@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Suivi budgétaire — Contrôle de gestion</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--navy:#0f2a4a;--navy2:#1d4370;--accent:#0f7b8a;--bg:#f3f5f8;--card:#fff;--line:#dfe4ea;--txt:#1d2733;--mut:#6b7785;--fav:#1e8a4c;--favbg:#e5f5ec;--def:#c0392b;--defbg:#fbe9e7;--neu:#8a6d0f;--neubg:#fdf6e0}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;background:var(--bg);color:var(--txt)}
+header{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:14px 22px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+header h1{font-size:19px;margin:0;font-weight:600;letter-spacing:.2px}
+header h1 small{display:block;font-size:12px;font-weight:400;opacity:.75}
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.filters label{font-size:11px;opacity:.8;display:block;margin-bottom:2px}
+.filters select{background:#ffffff1a;color:#fff;border:1px solid #ffffff40;border-radius:6px;padding:6px 8px;font:inherit;min-width:130px}
+.filters select option{color:#000}
+nav{background:#fff;border-bottom:1px solid var(--line);display:flex;gap:2px;padding:0 16px;overflow-x:auto;position:sticky;top:0;z-index:5}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:12px 14px;font:inherit;color:var(--mut);cursor:pointer;white-space:nowrap}
+nav button.on{color:var(--navy);border-bottom-color:var(--accent);font-weight:600}
+main{padding:18px 22px;max-width:1600px;margin:auto}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 12px;color:var(--navy)}
+.card h2 .hint{font-weight:400;color:var(--mut);font-size:12px;margin-left:6px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;border-left:4px solid var(--accent)}
+.kpi .l{font-size:12px;color:var(--mut)}.kpi .v{font-size:21px;font-weight:600;margin:4px 0}.kpi .s{font-size:12px;color:var(--mut)}
+.grid2{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
+@media(max-width:1000px){.grid2{grid-template-columns:1fr}}
+.tw{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:13px;background:#fff}
+th,td{padding:6px 8px;border-bottom:1px solid #edf0f3;white-space:nowrap}
+th{background:#eef2f7;color:var(--navy);font-weight:600;position:sticky;top:0;z-index:1;text-align:center}
+thead tr:nth-child(2) th{top:31px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.l{text-align:left}
+tr.sub td{background:#f6f8fb;font-weight:600}
+tr.res td{background:#e8eef6;font-weight:700;color:var(--navy)}
+tr.rub td:first-child{padding-left:18px}
+tr.click{cursor:pointer}tr.click:hover td{background:#f0f7f8}
+.neg{color:var(--def)}
+.b{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
+.b.fav{background:var(--favbg);color:var(--fav)}.b.def{background:var(--defbg);color:var(--def)}.b.ok{background:#eef1f5;color:#4b5866}.b.neu{background:var(--neubg);color:var(--neu)}
+td.cf{background:var(--favbg)!important;color:var(--fav)}td.cd{background:var(--defbg)!important;color:var(--def)}
+td.cell{cursor:pointer;position:relative}td.cell.hc::after{content:"";position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.btn{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:8px 14px;font:inherit;cursor:pointer;font-weight:500}
+.btn:hover{filter:brightness(1.08)}
+.btn.sec{background:#fff;color:var(--navy);border:1px solid var(--line)}
+.btn.dan{background:#fff;color:var(--def);border:1px solid #f0c4bd}
+.btn.sm{padding:3px 8px;font-size:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+.row label{font-size:12px;color:var(--mut);display:block;margin-bottom:3px}
+input,select,textarea{font:inherit;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#fff;color:var(--txt)}
+input.ni{width:96px;text-align:right;padding:4px 6px;font-variant-numeric:tabular-nums}
+input.ni:focus{outline:2px solid var(--accent);border-color:transparent}
+.note{font-size:12px;color:var(--mut);margin:6px 0}
+.alert{background:var(--neubg);border:1px solid #f0dea0;color:#6d560b;padding:10px 12px;border-radius:8px;margin-bottom:12px;font-size:13px}
+.log{background:#f6f8fb;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;white-space:pre-wrap;margin-top:10px}
+#toast{position:fixed;bottom:20px;right:20px;background:var(--navy);color:#fff;padding:10px 16px;border-radius:8px;opacity:0;transition:.3s;pointer-events:none;z-index:50}
+#toast.on{opacity:1}
+.modal{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;z-index:40}
+.modal.on{display:flex}
+.modal .box{background:#fff;border-radius:12px;padding:20px;width:min(760px,94vw);max-height:88vh;overflow:auto}
+.modal h3{margin:0 0 10px;color:var(--navy)}
+.chartbox{position:relative;height:320px}
+.empty{color:var(--mut);text-align:center;padding:30px}
+.att li{margin-bottom:6px}
+.help h3{color:var(--navy);font-size:14px;margin:16px 0 6px}.help ol,.help ul{margin:4px 0 8px 20px;padding:0}.help li{margin-bottom:5px}
+.steps{counter-reset:st;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.step{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fbfcfd}.step h4{margin:0 0 6px;color:var(--navy);font-size:14px}
+.step h4::before{counter-increment:st;content:counter(st);display:inline-block;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;text-align:center;line-height:22px;font-size:12px;margin-right:8px}
+.gl td{white-space:normal;vertical-align:top}.gl td:first-child{font-weight:600;color:var(--navy);width:230px}.gl td:nth-child(2){width:120px;color:var(--mut);font-size:12px}
+.toc a{color:var(--accent);margin-right:14px;text-decoration:none;font-weight:500}
+.formula{font-family:Consolas,monospace;background:#eef2f7;padding:1px 6px;border-radius:4px;font-size:12px}
+@media print{header .filters,nav,.noprint,.btn{display:none!important}section{display:none!important}section.on{display:block!important}.tw{max-height:none;overflow:visible}body{background:#fff}main{padding:0}.card{border:0;padding:0}th{position:static}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Suivi budgétaire<small>Contrôle de gestion — Budget vs Réalisé · Écarts · Atterrissage</small></h1>
+  <div class="filters">
+    <div><label>Exercice</label><select id="fEx"></select></div>
+    <div><label>Filiale</label><select id="fFil"></select></div>
+    <div><label>Section analytique</label><select id="fCen"></select></div>
+    <div><label>Mois de clôture</label><select id="fMois"></select></div>
+  </div>
+</header>
+<nav id="tabs">
+  <button data-t="dash" class="on">Tableau de bord</button>
+  <button data-t="rep">Reporting B/R</button>
+  <button data-t="ecart">Analyse des écarts</button>
+  <button data-t="fil">Comparatif filiales</button>
+  <button data-t="bud">Budget</button>
+  <button data-t="reel">Réalisé (import GL)</button>
+  <button data-t="par">Paramètres</button>
+  <button data-t="aide">Aide &amp; dictionnaire</button>
+</nav>
+<main>
+<section id="s-dash" class="on"></section>
+<section id="s-rep"></section>
+<section id="s-ecart"></section>
+<section id="s-fil"></section>
+<section id="s-bud"></section>
+<section id="s-reel"></section>
+<section id="s-par"></section>
+<section id="s-aide"></section>
+</main>
+<div class="modal" id="modal"><div class="box" id="mbox"></div></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ============ CONSTANTES ============ */
+const MOIS=['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc'];
+const MOISL=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+const LS='suiviBudgetCG_v1';
+const DEF_RUB=[
+ {code:'CA', lib:"Chiffre d'affaires",nature:'P',groupe:'EXP',prefixes:'711,712'},
+ {code:'APE',lib:"Autres produits d'exploitation",nature:'P',groupe:'EXP',prefixes:'713,714,716,718'},
+ {code:'RPE',lib:"Reprises d'exploitation, transferts de charges",nature:'P',groupe:'EXP',prefixes:'719'},
+ {code:'ACM',lib:'Achats revendus de marchandises',nature:'C',groupe:'EXP',prefixes:'611'},
+ {code:'ACF',lib:'Achats consommés de matières et fournitures',nature:'C',groupe:'EXP',prefixes:'612'},
+ {code:'ACE',lib:'Autres charges externes',nature:'C',groupe:'EXP',prefixes:'613,614'},
+ {code:'IMT',lib:'Impôts et taxes',nature:'C',groupe:'EXP',prefixes:'616'},
+ {code:'PER',lib:'Charges de personnel',nature:'C',groupe:'EXP',prefixes:'617'},
+ {code:'ACX',lib:"Autres charges d'exploitation",nature:'C',groupe:'EXP',prefixes:'618'},
+ {code:'DOT',lib:"Dotations d'exploitation",nature:'C',groupe:'EXP',prefixes:'619'},
+ {code:'PFI',lib:'Produits financiers',nature:'P',groupe:'FIN',prefixes:'73'},
+ {code:'CFI',lib:'Charges financières',nature:'C',groupe:'FIN',prefixes:'63'},
+ {code:'PNC',lib:'Produits non courants',nature:'P',groupe:'NC',prefixes:'75'},
+ {code:'CNC',lib:'Charges non courantes',nature:'C',groupe:'NC',prefixes:'65'},
+ {code:'IS', lib:'Impôts sur les résultats',nature:'C',groupe:'IS',prefixes:'67'}
+];
+const GRP={EXP:"d'exploitation",FIN:'financiers',NC:'non courants',IS:'Impôt'},GRPC={EXP:"d'exploitation",FIN:'financières',NC:'non courantes'};
+
+/* ============ ÉTAT ============ */
+let S, F={fil:'*',cen:'*',tab:'dash'}, charts={}, mapCache={};
+function defState(){return{exercice:new Date().getFullYear(),seuil:5,filiales:[],centres:[],rubriques:JSON.parse(JSON.stringify(DEF_RUB)),budget:{},reelC:{},comments:{},mois:0,lastLog:''}}
+function load(){try{S=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){S=null}if(!S)S=defState();const d=defState();for(const k in d)if(S[k]===undefined)S[k]=d[k];mapCache={}}
+function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){toast('Stockage local saturé — exportez une sauvegarde JSON')}}
+
+/* ============ UTILITAIRES ============ */
+const $=id=>document.getElementById(id);
+const nf=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
+const fmt=n=>(n==null||isNaN(n))?'':nf.format(Math.round(n));
+const fmtK=n=>{const a=Math.abs(n);return a>=1e6?(n/1e6).toLocaleString('fr-FR',{maximumFractionDigits:2})+' M':a>=1e3?(n/1e3).toLocaleString('fr-FR',{maximumFractionDigits:0})+' K':fmt(n)};
+const pctf=x=>(x==null||!isFinite(x))?'—':(x*100).toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})+' %';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const Z=()=>new Array(12).fill(0);
+const addA=(a,b)=>a.map((x,i)=>x+(b[i]||0));
+const subA=(a,b)=>a.map((x,i)=>x-(b[i]||0));
+const sum=(a,f=0,t=12)=>{let s=0;for(let i=f;i<t;i++)s+=a[i]||0;return s};
+const norm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const cls=n=>n<0?' neg':'';
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2800)}
+function num(v){
+  if(v==null||v==='')return 0;if(typeof v==='number')return isFinite(v)?v:0;
+  let s=String(v).replace(/[\s\u00a0\u202f]/g,'').replace(/(MAD|DH|DHS|€|\$)/gi,'');let neg=false;
+  if(/^\(.*\)$/.test(s)){neg=true;s=s.slice(1,-1)}
+  if(/-$/.test(s)){neg=true;s=s.slice(0,-1)}
+  const lc=s.lastIndexOf(','),ld=s.lastIndexOf('.');
+  if(lc>-1&&ld>-1){if(lc>ld)s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,'')}
+  else if(lc>-1)s=s.replace(/\.(?=\d{3})/g,'').replace(',','.');
+  const n=parseFloat(s);return isNaN(n)?0:(neg?-n:n);
+}
+const MN=[['jan'],['fev','feb'],['mar'],['avr','apr'],['mai','may'],['juin','jun'],['juil','jul'],['aou','aug'],['sep'],['oct'],['nov'],['dec']];
+function monthName(s){const w=norm(s).split(' ')[0];if(!w||w.length<3)return 0;
+  if(w.startsWith('juin'))return 6;if(w.startsWith('juil'))return 7;
+  for(let i=0;i<12;i++)for(const p of MN[i])if(w.startsWith(p))return i+1;return 0}
+function parseMonth(v){
+  if(v==null||v==='')return null;
+  if(v instanceof Date&&!isNaN(v))return{y:v.getFullYear(),m:v.getMonth()+1};
+  if(typeof v==='number'){if(Number.isInteger(v)&&v>=1&&v<=12)return{y:null,m:v};
+    if(v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return{y:d.getUTCFullYear(),m:d.getUTCMonth()+1}}
+    if(v>190001&&v<210012){return{y:Math.floor(v/100),m:v%100}}return null}
+  const s=String(v).trim();let k;
+  if(k=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/)){let y=+k[3];if(y<100)y+=2000;return{y,m:+k[2]}}
+  if(k=s.match(/^(\d{4})[\/.\-]?(\d{1,2})(?:\D|$)/))return{y:+k[1],m:+k[2]};
+  if(k=s.match(/^(\d{1,2})[\/.\-](\d{4})$/))return{y:+k[2],m:+k[1]};
+  if(k=s.match(/^(?:p|m|per\w*)?\s*0*(\d{1,2})$/i)){const m=+k[1];if(m>=1&&m<=12)return{y:null,m}}
+  const m=monthName(s);if(m){const y=s.match(/(20\d\d)/);return{y:y?+y[1]:null,m}}
+  return null;
+}
+function monthHeader(h){if(typeof h==='number'&&Number.isInteger(h)&&h>=1&&h<=12)return h;
+  const n=norm(h);let k;if(k=n.match(/^(?:m|p|mois )?0?(\d{1,2})$/)){const m=+k[1];return m>=1&&m<=12?m:0}
+  if(k=n.match(/^(20\d\d) ?(\d{2})$/))return +k[2]<=12?+k[2]:0;
+  return monthName(h)}
+function findCol(H,c){const h=H.map(norm);for(const x of c){const i=h.indexOf(x);if(i>=0)return i}
+  for(const x of c){const i=h.findIndex(v=>v.startsWith(x));if(i>=0)return i}
+  for(const x of c){const i=h.findIndex(v=>v.includes(x));if(i>=0)return i}return -1}
+const C_FIL=['filiale','societe','entite','code societe','company code','soc','bukrs','entity'];
+const C_CPT=['compte','compte general','n compte','numero de compte','account','gl account','compte g l','hkont','g l'];
+const C_DATE=['date comptable','date piece','date','posting date','budat'];
+const C_MOIS=['mois','periode','period','month'];
+const C_DEB=['debit','mouvement debit','solde debiteur'];
+const C_CRE=['credit','mouvement credit','solde crediteur'];
+const C_MNT=['montant','montant mad','montant en devise interne','amount','solde','valeur'];
+const C_CEN=['section','centre de cout','centre','cost center','centre de profit','analytique','cdc'];
+const C_RUB=['rubrique','poste','code rubrique','nature'];
+
+/* ============ MOTEUR ============ */
+function rubOf(cpt){if(cpt in mapCache)return mapCache[cpt];let best=null,bl=0;
+  for(const r of S.rubriques)for(const p of String(r.prefixes||'').split(/[,;\s]+/).filter(Boolean))
+    if(cpt.startsWith(p)&&p.length>bl){best=r;bl=p.length}
+  return mapCache[cpt]=best}
+const match=(f,c)=>(F.fil==='*'||f===F.fil)&&(F.cen==='*'||c===F.cen);
+function aggBudget(fil=F.fil,cen=F.cen){const o={};for(const k in S.budget){const[f,r,c]=k.split('|');
+  if((fil==='*'||f===fil)&&(cen==='*'||c===cen))o[r]=addA(o[r]||Z(),S.budget[k])}return o}
+function aggReel(fil=F.fil,cen=F.cen){const o={};for(const k in S.reelC){const[f,cpt,c]=k.split('|');
+  if(!((fil==='*'||f===fil)&&(cen==='*'||c===cen)))continue;const r=rubOf(cpt);if(!r)continue;
+  const v=r.nature==='C'?S.reelC[k]:S.reelC[k].map(x=>-x);o[r.code]=addA(o[r.code]||Z(),v)}return o}
+function unmapped(fil=F.fil,cen=F.cen){const o={};for(const k in S.reelC){const[f,cpt,c]=k.split('|');
+  if(!((fil==='*'||f===fil)&&(cen==='*'||c===cen)))continue;if(rubOf(cpt))continue;o[cpt]=addA(o[cpt]||Z(),S.reelC[k])}return o}
+function accountsOf(code,fil=F.fil,cen=F.cen){const o={};const r=S.rubriques.find(x=>x.code===code);if(!r)return o;
+  for(const k in S.reelC){const[f,cpt,c]=k.split('|');if(!((fil==='*'||f===fil)&&(cen==='*'||c===cen)))continue;
+    const rr=rubOf(cpt);if(!rr||rr.code!==code)continue;const v=r.nature==='C'?S.reelC[k]:S.reelC[k].map(x=>-x);o[cpt]=addA(o[cpt]||Z(),v)}return o}
+function lastReelMonth(){let m=0;for(const k in S.reelC)S.reelC[k].forEach((v,i)=>{if(Math.abs(v)>0.004&&i+1>m)m=i+1});return m}
+function closeM(){return S.mois||lastReelMonth()||12}
+
+function build(fil=F.fil,cen=F.cen){
+  const B=aggBudget(fil,cen),R=aggReel(fil,cen),lines=[],N={};
+  const L=(o)=>{lines.push(o);return o};
+  const tot=()=>({b:Z(),r:Z()});const acc=(t,l)=>{t.b=addA(t.b,l.b);t.r=addA(t.r,l.r)};
+  for(const g of ['EXP','FIN','NC']){
+    const tp=tot(),tc=tot();
+    for(const nat of ['P','C']){const rs=S.rubriques.filter(x=>x.groupe===g&&x.nature===nat);const t=nat==='P'?tp:tc;
+      rs.forEach(x=>{const l=L({kind:'rub',code:x.code,lib:x.lib,nature:nat,b:B[x.code]||Z(),r:R[x.code]||Z()});N[x.code]=l;acc(t,l)});
+      if(rs.length)N[nat+g]=L({kind:'sub',lib:nat==='P'?'Total produits '+GRP[g]:'Total charges '+GRPC[g],nature:nat,b:t.b,r:t.r})}
+    N['R'+g]=L({kind:'res',lib:g==='EXP'?"Résultat d'exploitation":g==='FIN'?'Résultat financier':'Résultat non courant',nature:'P',b:subA(tp.b,tc.b),r:subA(tp.r,tc.r)});
+    if(g==='FIN')N.RCOUR=L({kind:'res',lib:'Résultat courant',nature:'P',b:addA(N.REXP.b,N.RFIN.b),r:addA(N.REXP.r,N.RFIN.r)});
+  }
+  const ti=tot();S.rubriques.filter(x=>x.groupe==='IS').forEach(x=>{const l=L({kind:'rub',code:x.code,lib:x.lib,nature:x.nature,b:B[x.code]||Z(),r:R[x.code]||Z()});N[x.code]=l;
+    if(x.nature==='C')acc(ti,l);else{ti.b=subA(ti.b,l.b);ti.r=subA(ti.r,l.r)}});
+  N.RN=L({kind:'res',lib:'Résultat net',nature:'P',b:subA(addA(N.RCOUR.b,N.RNC.b),ti.b),r:subA(addA(N.RCOUR.r,N.RNC.r),ti.r)});
+  return{lines,N}
+}
+function met(l,m){const bm=l.b[m-1],rm=l.r[m-1],bY=sum(l.b,0,m),rY=sum(l.r,0,m),bA=sum(l.b),att=rY+sum(l.b,m,12);
+  return{bm,rm,em:rm-bm,pm:bm?(rm-bm)/Math.abs(bm):null,bY,rY,eY:rY-bY,pY:bY?(rY-bY)/Math.abs(bY):null,bA,att,eA:att-bA,taux:bA?rY/bA:null,
+    imp:(l.nature==='C'?-1:1)*(rY-bY)}}
+function status(e,b,r,nat){if(Math.abs(b)<0.5&&Math.abs(r)<0.5)return['—','ok'];
+  const p=b?Math.abs(e)/Math.abs(b):1;if(p*100<=S.seuil)return['Conforme','ok'];
+  const fav=nat==='P'?e>0:e<0;return fav?['Favorable','fav']:['Défavorable','def']}
+const badge=s=>`<span class="b ${s[1]}">${s[0]}</span>`;
+const filName=c=>c==='*'?'Consolidé':((S.filiales.find(f=>f.code===c)||{}).nom||c);
+const scope=()=>`${esc(filName(F.fil))}${F.cen!=='*'?' · Section '+esc(F.cen||'(sans section)'):''} · ${MOISL[closeM()-1]} ${S.exercice}`;
+function centres(){const s=new Set(S.centres);for(const k in S.budget)s.add(k.split('|')[2]);for(const k in S.reelC)s.add(k.split('|')[2]);s.delete('');return[...s].sort()}
+
+/* ============ EN-TÊTE ============ */
+function renderHeader(){
+  const y=S.exercice,ex=$('fEx');ex.innerHTML=[y-2,y-1,y,y+1,y+2].map(v=>`<option ${v===y?'selected':''}>${v}</option>`).join('');
+  $('fFil').innerHTML=`<option value="*">Consolidé (toutes filiales)</option>`+S.filiales.map(f=>`<option value="${esc(f.code)}">${esc(f.code)} — ${esc(f.nom)}</option>`).join('');
+  if(F.fil!=='*'&&!S.filiales.some(f=>f.code===F.fil))F.fil='*';$('fFil').value=F.fil;
+  const cs=centres();$('fCen').innerHTML=`<option value="*">Toutes sections</option><option value="">(sans section)</option>`+cs.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  if(F.cen!=='*'&&F.cen!==''&&!cs.includes(F.cen))F.cen='*';$('fCen').value=F.cen;
+  const lm=lastReelMonth();$('fMois').innerHTML=`<option value="0">Auto (${lm?MOISL[lm-1]:'—'})</option>`+MOISL.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('');$('fMois').value=S.mois;
+}
+$('fEx').onchange=e=>{const v=+e.target.value;if(Object.keys(S.reelC).length&&!confirm(`Changer l'exercice en ${v} ?\nLes données actuelles restent en place : exportez une sauvegarde JSON par exercice si vous gérez plusieurs années.`)){e.target.value=S.exercice;return}S.exercice=v;save();renderAll()};
+$('fFil').onchange=e=>{F.fil=e.target.value;renderTab()};
+$('fCen').onchange=e=>{F.cen=e.target.value;renderTab()};
+$('fMois').onchange=e=>{S.mois=+e.target.value;save();renderTab()};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;F.tab=b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id==='s-'+F.tab));renderTab()};
+function renderAll(){renderHeader();renderTab()}
+function renderTab(){Object.values(charts).forEach(c=>c&&c.destroy&&c.destroy());charts={};
+  ({dash:rDash,rep:rRep,ecart:rEcart,fil:rFil,bud:rBud,reel:rReel,par:rPar,aide:rAide})[F.tab]()}
+function emptyGuard(el){if(!S.filiales.length){el.innerHTML=`<div class="card empty"><p>Aucune donnée pour l'instant.</p><p>Commencez par <b>Paramètres</b> (filiales, rubriques), puis saisissez/importez le <b>Budget</b> et le <b>Réalisé</b>.</p><button class="btn" onclick="loadDemo()">Charger des données de démonstration</button> <button class="btn sec" onclick="document.querySelector('nav button[data-t=aide]').click()">Lire le mode d'emploi</button></div>`;return true}return false}
+
+/* ============ TABLEAU DE BORD ============ */
+function rDash(){const el=$('s-dash');if(emptyGuard(el))return;const m=closeM(),{lines,N}=build();
+  const k=(t,l,sub)=>{const x=met(l,m),st=status(x.eY,x.bY,x.rY,l.nature);
+    return`<div class="kpi"><div class="l">${t}</div><div class="v${cls(x.rY)}">${fmtK(x.rY)}</div><div class="s">Budget cumulé ${fmtK(x.bY)} · ${badge(st)}<br>Écart ${fmtK(x.eY)} (${pctf(x.pY)})${sub?'<br>'+sub(x):''}</div></div>`};
+  const ca=N.CA||N.PEXP,ce=N.CEXP;
+  const opts=lines.map((l,i)=>`<option value="${i}" ${l===N.RN?'selected':''}>${l.kind==='rub'?'· ':''}${esc(l.lib)}</option>`).join('');
+  const rubs=lines.filter(l=>l.kind==='rub').map(l=>({l,x:met(l,m)})).filter(o=>Math.abs(o.x.bY)+Math.abs(o.x.rY)>0);
+  const worst=rubs.filter(o=>status(o.x.eY,o.x.bY,o.x.rY,o.l.nature)[1]==='def').sort((a,b)=>a.x.imp-b.x.imp).slice(0,6);
+  el.innerHTML=`<p class="note">Périmètre : <b>${scope()}</b> · cumul à fin ${MOISL[m-1].toLowerCase()} · seuil de tolérance ±${S.seuil} %</p>
+  <div class="kpis">${ca?k(ca===N.CA?"Chiffre d'affaires (cumul)":"Produits d'exploitation (cumul)",ca):''}${ce?k("Charges d'exploitation (cumul)",ce,x=>`Taux de consommation du budget annuel : <b>${pctf(x.taux)}</b>`):''}
+  ${k("Résultat d'exploitation (cumul)",N.REXP)}${k('Résultat net (cumul)',N.RN)}
+  ${(()=>{const x=met(N.RN,m);return`<div class="kpi" style="border-left-color:#8a6d0f"><div class="l">Atterrissage résultat net (réel + budget restant)</div><div class="v${cls(x.att)}">${fmtK(x.att)}</div><div class="s">Budget annuel ${fmtK(x.bA)}<br>Écart prévisionnel ${fmtK(x.eA)} (${pctf(x.bA?x.eA/Math.abs(x.bA):null)})</div></div>`})()}</div>
+  <div class="grid2"><div class="card"><h2>Évolution mensuelle <select id="dSel" style="margin-left:8px">${opts}</select></h2><div class="chartbox"><canvas id="c1"></canvas></div></div>
+  <div class="card"><h2>Impact des écarts sur le résultat<span class="hint">cumul, par rubrique</span></h2><div class="chartbox"><canvas id="c2"></canvas></div></div></div>
+  <div class="card"><h2>Points d'attention<span class="hint">rubriques défavorables au-delà du seuil</span></h2>${worst.length?'<ul class="att">'+worst.map(o=>{const c=S.comments[`${F.fil}|${F.cen}|${o.l.code}|Y`];
+    return`<li><b>${esc(o.l.lib)}</b> : réalisé ${fmt(o.x.rY)} vs budget ${fmt(o.x.bY)} → écart ${fmt(o.x.eY)} (${pctf(o.x.pY)}), impact résultat <span class="neg">${fmt(o.x.imp)}</span>${c?`<br><i style="color:#4b5866">Justification : ${esc(c)}</i>`:''}</li>`}).join('')+'</ul>':'<p class="note">Aucune rubrique défavorable au-delà du seuil. 👍</p>'}</div>`;
+  const draw=()=>{const l=lines[+$('dSel').value];chart1(l,m)};$('dSel').onchange=draw;draw();
+  if(window.Chart){const d=rubs.sort((a,b)=>a.x.imp-b.x.imp);charts.c2=new Chart($('c2'),{type:'bar',data:{labels:d.map(o=>o.l.lib),datasets:[{label:'Impact sur le résultat',data:d.map(o=>Math.round(o.x.imp)),backgroundColor:d.map(o=>o.x.imp>=0?'#1e8a4c':'#c0392b')}]},
+    options:{indexAxis:'y',maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmt(c.raw)}}},scales:{x:{ticks:{callback:v=>fmtK(v)}},y:{ticks:{font:{size:11}}}}}})}
+}
+function chart1(l,m){if(!window.Chart)return;charts.c1&&charts.c1.destroy();let cb=0,cr=0;
+  const cumB=l.b.map(v=>cb+=v),cumR=l.r.map((v,i)=>i<m?(cr+=v):null);
+  charts.c1=new Chart($('c1'),{data:{labels:MOIS,datasets:[
+    {type:'bar',label:'Budget',data:l.b.map(Math.round),backgroundColor:'#b8c7da',yAxisID:'y'},
+    {type:'bar',label:'Réalisé',data:l.r.map((v,i)=>i<m?Math.round(v):null),backgroundColor:'#0f7b8a',yAxisID:'y'},
+    {type:'line',label:'Cumul budget',data:cumB.map(Math.round),borderColor:'#7d8fa6',borderDash:[5,4],pointRadius:0,yAxisID:'y2'},
+    {type:'line',label:'Cumul réalisé',data:cumR.map(v=>v==null?null:Math.round(v)),borderColor:'#0f2a4a',pointRadius:2,yAxisID:'y2'}]},
+    options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+' : '+fmt(c.raw)}}},
+      scales:{y:{ticks:{callback:v=>fmtK(v)},title:{display:true,text:'Mensuel'}},y2:{position:'right',grid:{drawOnChartArea:false},ticks:{callback:v=>fmtK(v)},title:{display:true,text:'Cumul'}}}}})}
+
+/* ============ REPORTING ============ */
+function repRows(m){return build().lines.map(l=>{const x=met(l,m);return{l,x,stM:status(x.em,x.bm,x.rm,l.nature),stY:status(x.eY,x.bY,x.rY,l.nature)}})}
+function rRep(){const el=$('s-rep');if(emptyGuard(el))return;const m=closeM(),rows=repRows(m);
+  el.innerHTML=`<div class="card"><div class="row noprint" style="justify-content:space-between"><h2 style="margin:0">Reporting Budget / Réalisé — ${scope()}</h2>
+  <div><button class="btn sec" onclick="exportRep()">Exporter Excel</button> <button class="btn sec" onclick="window.print()">Imprimer / PDF</button></div></div>
+  <p class="note">Cliquez sur une rubrique pour voir le détail par compte et saisir une justification d'écart.</p>
+  <div class="tw"><table><thead><tr><th rowspan="2" class="l" style="text-align:left">Rubrique</th><th colspan="4">${MOISL[m-1]}</th><th colspan="5">Cumul à fin ${MOISL[m-1].toLowerCase()}</th><th colspan="4">Année</th></tr>
+  <tr><th class="n">Budget</th><th class="n">Réalisé</th><th class="n">Écart</th><th class="n">%</th><th class="n">Budget</th><th class="n">Réalisé</th><th class="n">Écart</th><th class="n">%</th><th>Statut</th><th class="n">Budget annuel</th><th class="n">Atterrissage</th><th class="n">Écart</th><th class="n">Taux réal.</th></tr></thead><tbody>
+  ${rows.map(({l,x,stM,stY})=>`<tr class="${l.kind}${l.kind==='rub'?' click':''}" ${l.kind==='rub'?`onclick="openDetail('${l.code}','Y')"`:''}><td class="l">${esc(l.lib)}</td>
+  <td class="n${cls(x.bm)}">${fmt(x.bm)}</td><td class="n${cls(x.rm)}">${fmt(x.rm)}</td><td class="n ${stM[1]==='fav'?'cf':stM[1]==='def'?'cd':''}">${fmt(x.em)}</td><td class="n">${pctf(x.pm)}</td>
+  <td class="n${cls(x.bY)}">${fmt(x.bY)}</td><td class="n${cls(x.rY)}">${fmt(x.rY)}</td><td class="n ${stY[1]==='fav'?'cf':stY[1]==='def'?'cd':''}">${fmt(x.eY)}</td><td class="n">${pctf(x.pY)}</td><td>${badge(stY)}</td>
+  <td class="n${cls(x.bA)}">${fmt(x.bA)}</td><td class="n${cls(x.att)}">${fmt(x.att)}</td>${(()=>{const s=status(x.eA,x.bA,x.att,l.nature);return`<td class="n ${s[1]==='fav'?'cf':s[1]==='def'?'cd':''}">${fmt(x.eA)}</td>`})()}<td class="n">${pctf(x.taux)}</td></tr>`).join('')}
+  </tbody></table></div></div>`}
+function exportRep(){if(!window.XLSX)return toast('Bibliothèque Excel non chargée (connexion ?)');const m=closeM(),rows=repRows(m);
+  const aoa=[[`Reporting Budget / Réalisé — ${filName(F.fil)}${F.cen!=='*'?' — Section '+(F.cen||'(sans section)'):''} — ${MOISL[m-1]} ${S.exercice}`],[],
+    ['Rubrique',`Budget ${MOIS[m-1]}`,`Réalisé ${MOIS[m-1]}`,'Écart mois','% mois','Budget cumul','Réalisé cumul','Écart cumul','% cumul','Statut','Budget annuel','Atterrissage','Écart atterrissage','Taux de réalisation','Justification']];
+  rows.forEach(({l,x,stY})=>aoa.push([l.lib,r0(x.bm),r0(x.rm),r0(x.em),px(x.pm),r0(x.bY),r0(x.rY),r0(x.eY),px(x.pY),stY[0],r0(x.bA),r0(x.att),r0(x.eA),px(x.taux),l.code?(S.comments[`${F.fil}|${F.cen}|${l.code}|Y`]||''):'']));
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:44},...Array(13).fill({wch:15}),{wch:50}];
+  const fm=(c)=>{for(let r=3;r<aoa.length;r++)for(const col of c){const a=XLSX.utils.encode_cell({r,c:col});if(ws[a]&&typeof ws[a].v==='number')ws[a].z=[4,8,13].includes(col)?'0.0%':'#,##0;-#,##0'}};fm([1,2,3,4,5,6,7,8,10,11,12,13]);
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Reporting');
+  const mm=build().lines.filter(l=>l.kind!=='sub');const a2=[['Rubrique','Type',...MOIS,'Total']];
+  mm.forEach(l=>{a2.push([l.lib,'Budget',...l.b.map(r0),r0(sum(l.b))]);a2.push([l.lib,'Réalisé',...l.r.map((v,i)=>i<m?r0(v):null),r0(sum(l.r,0,m))]);});
+  const w2=XLSX.utils.aoa_to_sheet(a2);w2['!cols']=[{wch:44},{wch:9},...Array(13).fill({wch:13})];XLSX.utils.book_append_sheet(wb,w2,'Mensuel');
+  XLSX.writeFile(wb,`Reporting_BR_${F.fil==='*'?'Conso':F.fil}_${S.exercice}_${String(m).padStart(2,'0')}.xlsx`)}
+const r0=v=>v==null?null:Math.round(v),px=v=>v==null||!isFinite(v)?null:Math.round(v*10000)/10000;
+
+/* ============ ÉCARTS ============ */
+function rEcart(){const el=$('s-ecart');if(emptyGuard(el))return;const m=closeM(),{lines}=build();
+  const ck=(c,mm)=>S.comments[`${F.fil}|${F.cen}|${c}|${mm}`];
+  const cell=(l,e,b,r,mm)=>{const st=status(e,b,r,l.nature);const c=l.kind==='rub';
+    return`<td class="n ${st[1]==='fav'?'cf':st[1]==='def'?'cd':''}${c?' cell':''}${c&&ck(l.code,mm)?' hc':''}" ${c?`onclick="openDetail('${l.code}','${mm}')"`:''} title="Budget ${fmt(b)} · Réalisé ${fmt(r)}">${fmt(e)}</td>`};
+  const coms=Object.entries(S.comments).filter(([k,v])=>v&&k.startsWith(`${F.fil}|${F.cen}|`)).map(([k,v])=>{const[, ,c,mm]=k.split('|');const r=S.rubriques.find(x=>x.code===c);return{c,mm,lib:r?r.lib:c,v}})
+    .sort((a,b)=>a.lib.localeCompare(b.lib));
+  el.innerHTML=`<div class="card"><h2>Matrice des écarts (Réalisé − Budget) — ${scope()}<span class="hint">vert = favorable, rouge = défavorable au-delà de ±${S.seuil} % · cliquez une cellule pour justifier</span></h2>
+  <div class="tw"><table><thead><tr><th style="text-align:left">Rubrique</th>${MOIS.slice(0,m).map(x=>`<th class="n">${x}</th>`).join('')}<th class="n">Cumul</th></tr></thead><tbody>
+  ${lines.map(l=>`<tr class="${l.kind}"><td class="l">${esc(l.lib)}</td>${l.b.slice(0,m).map((b,i)=>cell(l,l.r[i]-b,b,l.r[i],i+1)).join('')}${(()=>{const x=met(l,m);return cell(l,x.eY,x.bY,x.rY,'Y')})()}</tr>`).join('')}
+  </tbody></table></div></div>
+  <div class="card"><h2>Justifications des écarts<span class="hint">${coms.length} commentaire(s) sur ce périmètre</span></h2>
+  ${coms.length?`<div class="tw"><table><thead><tr><th style="text-align:left">Rubrique</th><th>Période</th><th style="text-align:left">Justification</th></tr></thead><tbody>${coms.map(o=>`<tr class="click" onclick="openDetail('${o.c}','${o.mm}')"><td class="l">${esc(o.lib)}</td><td>${o.mm==='Y'?'Cumul':MOISL[o.mm-1]}</td><td class="l" style="white-space:normal">${esc(o.v)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">Aucune justification saisie.</p>'}</div>`}
+function openDetail(code,mm){const{N}=build(),l=N[code];if(!l)return;const m=closeM();const Y=mm==='Y';
+  const b=Y?sum(l.b,0,m):l.b[mm-1],r=Y?sum(l.r,0,m):l.r[mm-1],e=r-b,st=status(e,b,r,l.nature);
+  const acc=accountsOf(code),rows=Object.entries(acc).map(([c,a])=>[c,Y?sum(a,0,m):a[mm-1]]).filter(x=>Math.abs(x[1])>0.004).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+  const key=`${F.fil}|${F.cen}|${code}|${mm}`;
+  $('mbox').innerHTML=`<h3>${esc(l.lib)} — ${Y?'Cumul à fin '+MOISL[m-1].toLowerCase():MOISL[mm-1]} ${S.exercice}</h3><p class="note">${scope()}</p>
+  <div class="kpis"><div class="kpi"><div class="l">Budget</div><div class="v">${fmt(b)}</div></div><div class="kpi"><div class="l">Réalisé</div><div class="v">${fmt(r)}</div></div>
+  <div class="kpi"><div class="l">Écart</div><div class="v${cls(e)}">${fmt(e)}</div><div class="s">${pctf(b?e/Math.abs(b):null)} ${badge(st)}</div></div></div>
+  <h4 style="margin:6px 0">Détail du réalisé par compte</h4>${rows.length?`<div class="tw" style="max-height:220px"><table><thead><tr><th style="text-align:left">Compte</th><th class="n">Montant</th><th class="n">Poids</th></tr></thead><tbody>
+  ${rows.map(([c,v])=>`<tr><td class="l">${esc(c)}</td><td class="n${cls(v)}">${fmt(v)}</td><td class="n">${pctf(r?v/r:null)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">Aucun mouvement.</p>'}
+  <h4 style="margin:12px 0 6px">Justification de l'écart / plan d'action</h4><textarea id="cmt" rows="4" style="width:100%">${esc(S.comments[key]||'')}</textarea>
+  <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn sec" onclick="closeModal()">Fermer</button><button class="btn" id="cmtSave">Enregistrer</button></div>`;
+  $('cmtSave').onclick=()=>{const v=$('cmt').value.trim();if(v)S.comments[key]=v;else delete S.comments[key];save();closeModal();renderTab();toast('Justification enregistrée')};
+  $('modal').classList.add('on')}
+function closeModal(){$('modal').classList.remove('on')}
+$('modal').onclick=e=>{if(e.target.id==='modal')closeModal()};
+
+/* ============ COMPARATIF FILIALES ============ */
+function rFil(){const el=$('s-fil');if(emptyGuard(el))return;const m=closeM();const sv=F.fil;
+  const data=[...S.filiales.map(f=>({f,N:build(f.code,F.cen).N})),{f:{code:'*',nom:'Consolidé'},N:build('*',F.cen).N}];
+  const c=(l,k)=>l?met(l,m)[k]:0;
+  el.innerHTML=`<div class="card"><h2>Comparatif filiales — cumul à fin ${MOISL[m-1].toLowerCase()} ${S.exercice}${F.cen!=='*'?' · Section '+esc(F.cen||'(sans section)'):''}</h2>
+  <div class="tw"><table><thead><tr><th rowspan="2" style="text-align:left">Filiale</th><th colspan="3">Produits d'exploitation</th><th colspan="3">Charges d'exploitation</th><th colspan="3">Résultat d'exploitation</th><th colspan="3">Résultat net</th></tr>
+  <tr><th class="n">Budget</th><th class="n">Réalisé</th><th class="n">Écart %</th><th class="n">Budget</th><th class="n">Réalisé</th><th class="n">Écart %</th><th class="n">Budget</th><th class="n">Réalisé</th><th class="n">Écart</th><th class="n">Réalisé</th><th class="n">Atterrissage</th><th class="n">Budget annuel</th></tr></thead><tbody>
+  ${data.map(({f,N})=>{const p=N.PEXP,ch=N.CEXP,rx=met(N.REXP,m),rn=met(N.RN,m),px=p&&met(p,m),cx=ch&&met(ch,m);
+   const sp=p?status(px.eY,px.bY,px.rY,'P'):['','ok'],sc=ch?status(cx.eY,cx.bY,cx.rY,'C'):['','ok'],sr=status(rx.eY,rx.bY,rx.rY,'P');const cc=s=>s[1]==='fav'?'cf':s[1]==='def'?'cd':'';
+   return`<tr class="${f.code==='*'?'res':''}"><td class="l">${esc(f.code==='*'?'Consolidé':f.code+' — '+f.nom)}</td>
+   <td class="n">${fmt(c(p,'bY'))}</td><td class="n">${fmt(c(p,'rY'))}</td><td class="n ${cc(sp)}">${pctf(p?px.pY:null)}</td>
+   <td class="n">${fmt(c(ch,'bY'))}</td><td class="n">${fmt(c(ch,'rY'))}</td><td class="n ${cc(sc)}">${pctf(ch?cx.pY:null)}</td>
+   <td class="n${cls(rx.bY)}">${fmt(rx.bY)}</td><td class="n${cls(rx.rY)}">${fmt(rx.rY)}</td><td class="n ${cc(sr)}">${fmt(rx.eY)}</td>
+   <td class="n${cls(rn.rY)}">${fmt(rn.rY)}</td><td class="n${cls(rn.att)}">${fmt(rn.att)}</td><td class="n${cls(rn.bA)}">${fmt(rn.bA)}</td></tr>`}).join('')}
+  </tbody></table></div></div><div class="card"><h2>Résultat d'exploitation cumulé par filiale</h2><div class="chartbox"><canvas id="c3"></canvas></div></div>`;
+  if(window.Chart){const d=data.filter(x=>x.f.code!=='*');charts.c3=new Chart($('c3'),{type:'bar',data:{labels:d.map(x=>x.f.code+' — '+x.f.nom),datasets:[
+    {label:'Budget',data:d.map(x=>Math.round(met(x.N.REXP,m).bY)),backgroundColor:'#b8c7da'},{label:'Réalisé',data:d.map(x=>Math.round(met(x.N.REXP,m).rY)),backgroundColor:'#0f7b8a'}]},
+    options:{maintainAspectRatio:false,plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+' : '+fmt(c.raw)}}},scales:{y:{ticks:{callback:v=>fmtK(v)}}}}})}
+}
+
+/* ============ BUDGET ============ */
+function budCen(){if(F.cen!=='*')return F.cen;const cs=centres().filter(c=>Object.keys(S.budget).some(k=>k.startsWith(F.fil+'|')&&k.endsWith('|'+c)));return cs.length?null:''}
+function rBud(){const el=$('s-bud');if(emptyGuard(el))return;
+  const imp=`<div class="card noprint"><h2>Import / modèle Excel</h2><div class="row">
+   <div><label>Fichier budget (.xlsx, .csv)</label><input type="file" id="bFile" accept=".xlsx,.xls,.csv"></div>
+   <div><label>Filiale par défaut (si colonne absente)</label><select id="bFil">${S.filiales.map(f=>`<option ${f.code===F.fil?'selected':''} value="${esc(f.code)}">${esc(f.code)}</option>`).join('')}</select></div>
+   <div><label><input type="checkbox" id="bRepl" checked> Remplacer le budget existant des lignes importées</label></div>
+   <button class="btn" onclick="doImportBudget()">Importer</button><button class="btn sec" onclick="budTemplate()">Télécharger le modèle</button></div>
+   <p class="note">Format attendu : colonnes <b>Filiale</b> (optionnelle), <b>Section</b> (optionnelle), <b>Rubrique</b> (code ou libellé) <i>ou</i> <b>Compte</b>, puis 12 colonnes mois (Jan…Déc, M01…M12 ou 1…12). Le format « long » (Mois + Montant) est aussi accepté. Les comptes sont rattachés aux rubriques via la table de correspondance (Paramètres).</p></div>`;
+  if(F.fil==='*'){const B=aggBudget();el.innerHTML=`<div class="alert">Vue consolidée en lecture seule — sélectionnez une filiale en haut pour saisir son budget.</div>`+imp+budRO(B);bindBud();return}
+  const cen=budCen();if(cen===null){el.innerHTML=`<div class="alert">Cette filiale a un budget ventilé par sections : sélectionnez une section pour saisir. Affichage cumulé ci-dessous.</div>`+imp+budRO(aggBudget());bindBud();return}
+  const g=r=>S.budget[`${F.fil}|${r}|${cen}`]||Z();
+  el.innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Budget ${S.exercice} — ${esc(filName(F.fil))}${cen?' · Section '+esc(cen):''}</h2>
+   <div class="note" style="margin:0">Saisie directe ou <b>coller depuis Excel</b> (Ctrl+V sur une cellule). « ÷12 » répartit un montant annuel. Montants positifs (produits et charges).</div></div>
+   <div class="tw"><table id="bt"><thead><tr><th style="text-align:left">Rubrique</th><th>N</th>${MOIS.map(x=>`<th class="n">${x}</th>`).join('')}<th class="n">Total</th><th></th></tr></thead><tbody>
+   ${S.rubriques.map((r,ri)=>`<tr><td class="l">${esc(r.lib)}</td><td><span class="b ${r.nature==='P'?'fav':'neu'}">${r.nature==='P'?'Prod.':'Ch.'}</span></td>${g(r.code).map((v,i)=>`<td><input class="ni" data-r="${ri}" data-m="${i}" value="${v?fmt(v):''}"></td>`).join('')}<td class="n" id="bt_${ri}"><b>${fmt(sum(g(r.code)))}</b></td><td><button class="btn sec sm" onclick="split12(${ri})">÷12</button></td></tr>`).join('')}
+   </tbody><tfoot id="bfoot"></tfoot></table></div></div>`+imp;
+  const tb=$('bt');tb.addEventListener('focusin',e=>{if(e.target.classList.contains('ni'))e.target.select()});
+  tb.addEventListener('change',e=>{const i=e.target;if(!i.classList.contains('ni'))return;setB(+i.dataset.r,+i.dataset.m,num(i.value),cen);i.value=num(i.value)?fmt(num(i.value)):'';budTot(cen)});
+  tb.addEventListener('paste',e=>{const i=e.target;if(!i.classList.contains('ni'))return;const t=(e.clipboardData||window.clipboardData).getData('text');if(!/[\t\n]/.test(t.trim()))return;
+    e.preventDefault();const r0_=+i.dataset.r,m0=+i.dataset.m;t.replace(/\r/g,'').split('\n').filter((x,k,a)=>x!==''||k<a.length-1).forEach((line,dr)=>line.split('\t').forEach((v,dm)=>{const r=r0_+dr,m=m0+dm;if(r<S.rubriques.length&&m<12)setB(r,m,num(v),cen)}));save();rBud();toast('Valeurs collées')});
+  budTot(cen);bindBud()}
+function setB(ri,m,v,cen){const k=`${F.fil}|${S.rubriques[ri].code}|${cen}`;const a=S.budget[k]||Z();a[m]=v;if(a.every(x=>!x))delete S.budget[k];else S.budget[k]=a;save()}
+function budTot(cen){const B={};S.rubriques.forEach((r,ri)=>{const a=S.budget[`${F.fil}|${r.code}|${cen}`]||Z();B[r.code]=a;const c=$('bt_'+ri);if(c)c.innerHTML=`<b>${fmt(sum(a))}</b>`});
+  let p=Z(),c=Z();S.rubriques.forEach(r=>{if(r.nature==='P')p=addA(p,B[r.code]);else c=addA(c,B[r.code])});const rs=subA(p,c);
+  const row=(t,a,st)=>`<tr class="${st}"><td class="l">${t}</td><td></td>${a.map(v=>`<td class="n${cls(v)}">${fmt(v)}</td>`).join('')}<td class="n${cls(sum(a))}">${fmt(sum(a))}</td><td></td></tr>`;
+  $('bfoot').innerHTML=row('Total produits',p,'sub')+row('Total charges',c,'sub')+row('Résultat net budgété',rs,'res')}
+function split12(ri){const cen=budCen();const v=prompt('Montant annuel à répartir sur 12 mois :');if(v==null)return;const t=num(v),u=Math.round(t/12);
+  for(let m=0;m<12;m++)setB(ri,m,m<11?u:t-u*11,cen);rBud()}
+function budRO(B){return`<div class="card"><h2>Budget ${S.exercice} — ${scope()}</h2><div class="tw"><table><thead><tr><th style="text-align:left">Rubrique</th>${MOIS.map(x=>`<th class="n">${x}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>
+  ${build().lines.map(l=>`<tr class="${l.kind}"><td class="l">${esc(l.lib)}</td>${l.b.map(v=>`<td class="n${cls(v)}">${fmt(v)}</td>`).join('')}<td class="n${cls(sum(l.b))}">${fmt(sum(l.b))}</td></tr>`).join('')}</tbody></table></div></div>`}
+function bindBud(){}
+function readFile(input){return new Promise((res,rej)=>{const f=input.files&&input.files[0];if(!f)return rej('Choisissez un fichier');if(!window.XLSX)return rej('Bibliothèque Excel non chargée (connexion internet ?)');
+  const r=new FileReader();r.onload=e=>{try{const wb=XLSX.read(e.target.result,{type:'array',cellDates:true});res(wb)}catch(x){rej('Lecture impossible : '+x.message)}};r.readAsArrayBuffer(f)})}
+const sheetRows=ws=>XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:false});
+function rubByLabel(v){const s=String(v??'').trim();if(!s)return null;const u=s.toUpperCase();const n=norm(s);
+  return S.rubriques.find(r=>r.code.toUpperCase()===u)||S.rubriques.find(r=>norm(r.lib)===n)||null}
+async function doImportBudget(){let wb;try{wb=await readFile($('bFile'))}catch(e){return toast(e)}
+  const defFil=$('bFil').value,repl=$('bRepl').checked;let n=0,skip=[];const acc={};
+  for(const sn of wb.SheetNames){const rows=sheetRows(wb.Sheets[sn]);let h=-1,cols;
+    for(let i=0;i<Math.min(rows.length,30);i++){const H=rows[i].map(x=>x??'');const cR=findCol(H,C_RUB),cC=findCol(H,C_CPT);const ms=H.map(monthHeader);
+      const long=findCol(H,C_MOIS)>=0&&findCol(H,C_MNT)>=0;if((cR>=0||cC>=0)&&(ms.filter(Boolean).length>=3||long)){h=i;cols={cR,cC,cF:findCol(H,C_FIL),cE:findCol(H,C_CEN),ms,long,cMo:findCol(H,C_MOIS),cMn:findCol(H,C_MNT)};break}}
+    if(h<0)continue;
+    for(let i=h+1;i<rows.length;i++){const row=rows[i];let rub=cols.cR>=0?rubByLabel(row[cols.cR]):null;
+      if(!rub&&cols.cC>=0&&row[cols.cC]!=null)rub=rubOf(String(row[cols.cC]).replace(/\s/g,''));
+      if(!rub){const lab=row[cols.cR>=0?cols.cR:cols.cC];if(lab!=null&&String(lab).trim()&&!/total/i.test(lab))skip.push(String(lab));continue}
+      const fil=cols.cF>=0&&row[cols.cF]!=null&&String(row[cols.cF]).trim()?String(row[cols.cF]).trim():defFil;const cen=cols.cE>=0&&row[cols.cE]!=null?String(row[cols.cE]).trim():'';
+      const k=`${fil}|${rub.code}|${cen}`;const a=acc[k]||(acc[k]=Z());
+      if(cols.long){const pm=parseMonth(row[cols.cMo]);if(!pm||(pm.y&&pm.y!==S.exercice))continue;a[pm.m-1]+=num(row[cols.cMn])}
+      else cols.ms.forEach((m,j)=>{if(m&&j!==cols.cR&&j!==cols.cC&&j!==cols.cF&&j!==cols.cE)a[m-1]+=num(row[j])});n++}}
+  if(!n)return toast("Aucune ligne reconnue — vérifiez les en-têtes (Rubrique/Compte + mois)");
+  for(const k in acc){ensureFil(k.split('|')[0]);const c=k.split('|')[2];if(c&&!S.centres.includes(c))S.centres.push(c);S.budget[k]=repl?acc[k]:addA(S.budget[k]||Z(),acc[k])}
+  save();renderAll();toast(`${n} ligne(s) de budget importée(s)`);if(skip.length)alert(`Lignes non reconnues (${skip.length}) :\n`+[...new Set(skip)].slice(0,25).join('\n'))}
+function budTemplate(){if(!window.XLSX)return toast('Bibliothèque Excel non chargée');const fl=F.fil==='*'?S.filiales.map(f=>f.code):[F.fil];const aoa=[['Filiale','Section','Rubrique','Libellé',...MOIS]];
+  fl.forEach(f=>S.rubriques.forEach(r=>{const a=S.budget[`${f}|${r.code}|`]||Z();aoa.push([f,'',r.code,r.lib,...a.map(v=>v||null)])}));
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:10},{wch:10},{wch:9},{wch:42},...Array(12).fill({wch:12})];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Budget');
+  const w2=XLSX.utils.aoa_to_sheet([['Code','Libellé','Nature','Comptes CGNC'],...S.rubriques.map(r=>[r.code,r.lib,r.nature==='P'?'Produit':'Charge',r.prefixes])]);XLSX.utils.book_append_sheet(wb,w2,'Rubriques');
+  XLSX.writeFile(wb,`Modele_budget_${S.exercice}.xlsx`)}
+function ensureFil(c){if(c&&!S.filiales.some(f=>f.code===c))S.filiales.push({code:c,nom:c})}
+
+/* ============ RÉALISÉ ============ */
+function rReel(){const el=$('s-reel');const m=closeM();const un=unmapped();const unl=Object.entries(un).filter(([,a])=>Math.abs(sum(a))>0.004);
+  el.innerHTML=`<div class="card noprint"><h2>Import du réalisé<span class="hint">grand livre, balance ou extraction SAP (FBL3N, FAGLL03, S_ALR…)</span></h2><div class="row">
+   <div><label>Fichier (.xlsx, .xls, .csv)</label><input type="file" id="rFile" accept=".xlsx,.xls,.csv"></div>
+   <div><label>Filiale (si colonne absente)</label><select id="rFil">${S.filiales.map(f=>`<option ${f.code===F.fil?'selected':''} value="${esc(f.code)}">${esc(f.code)}</option>`).join('')}<option value="__new">+ Nouvelle filiale…</option></select></div>
+   <div><label>Mois (si ni date ni période)</label><select id="rMois">${MOISL.map((x,i)=>`<option value="${i+1}" ${i+1===(lastReelMonth()%12)+1?'selected':''}>${x}</option>`).join('')}</select></div>
+   <div><label>Colonne « Montant » unique</label><select id="rSens"><option value="dp">Débit + / Crédit − (export SAP)</option><option value="or">Déjà orienté (charges et produits +)</option></select></div>
+   <div><label><input type="checkbox" id="rRepl" checked> Remplacer le réalisé des filiales/mois importés</label></div>
+   <button class="btn" onclick="doImportReel()">Importer</button></div>
+   <p class="note">Colonnes reconnues automatiquement : <b>Compte</b>, <b>Date</b> ou <b>Période/Mois</b>, <b>Débit</b>/<b>Crédit</b> ou <b>Montant</b>, et en option <b>Filiale/Société</b> et <b>Section/Centre de coût</b>. Seuls les comptes de classes 6 et 7 sont retenus ; ils sont affectés aux rubriques via les préfixes CGNC (Paramètres). Pour une balance, importez les <b>mouvements du mois</b> (pas les soldes cumulés).</p>
+   ${S.lastLog?`<div class="log">${esc(S.lastLog)}</div>`:''}</div>
+  ${unl.length?`<div class="card"><h2 style="color:var(--def)">Comptes non affectés (${unl.length})<span class="hint">affectez-les à une rubrique : la correspondance est mémorisée</span></h2><div class="tw" style="max-height:300px"><table><thead><tr><th style="text-align:left">Compte</th><th class="n">Solde D−C cumulé</th><th>Affecter à</th></tr></thead><tbody>
+   ${unl.map(([c,a])=>`<tr><td class="l">${esc(c)}</td><td class="n">${fmt(sum(a))}</td><td><select onchange="assignAcc('${esc(c)}',this.value)"><option value="">—</option>${S.rubriques.map(r=>`<option value="${r.code}">${esc(r.lib)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></div>`:''}
+  <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Réalisé ${S.exercice} — ${esc(filName(F.fil))}${F.cen!=='*'?' · Section '+esc(F.cen||'(sans section)'):''}</h2>
+   <button class="btn dan sm noprint" onclick="clearReel()">Effacer le réalisé ${F.fil==='*'?'(toutes filiales)':'de cette filiale'}</button></div>
+   <div class="tw"><table><thead><tr><th style="text-align:left">Rubrique</th>${MOIS.map(x=>`<th class="n">${x}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>
+   ${build().lines.map(l=>`<tr class="${l.kind}${l.kind==='rub'?' click':''}" ${l.kind==='rub'?`onclick="openDetail('${l.code}','Y')"`:''}><td class="l">${esc(l.lib)}</td>${l.r.map(v=>`<td class="n${cls(v)}">${v?fmt(v):''}</td>`).join('')}<td class="n${cls(sum(l.r))}">${fmt(sum(l.r))}</td></tr>`).join('')}
+   </tbody></table></div></div>`;
+  $('rFil').onchange=e=>{if(e.target.value==='__new'){const c=prompt('Code de la nouvelle filiale :');if(c&&c.trim()){ensureFil(c.trim());save();renderAll()}else e.target.value=S.filiales[0]?.code||''}};
+}
+function assignAcc(cpt,code){if(!code)return;const r=S.rubriques.find(x=>x.code===code);r.prefixes=(r.prefixes?r.prefixes+',':'')+cpt;mapCache={};save();renderTab();toast(`Compte ${cpt} → ${r.lib}`)}
+function clearReel(){if(!confirm('Effacer le réalisé importé '+(F.fil==='*'?'de toutes les filiales':'de '+filName(F.fil))+' ?'))return;
+  for(const k in S.reelC)if(F.fil==='*'||k.startsWith(F.fil+'|'))delete S.reelC[k];save();renderAll()}
+async function doImportReel(){let wb;try{wb=await readFile($('rFile'))}catch(e){return toast(e)}
+  const o={fil:$('rFil').value,mois:+$('rMois').value,sens:$('rSens').value,repl:$('rRepl').checked};
+  if(!o.fil||o.fil==='__new')return toast('Choisissez une filiale');
+  const st={lignes:0,bilan:0,annee:0,date:0,zero:0,fil:new Set(),mois:new Set(),feuilles:[]},acc={};
+  for(const sn of wb.SheetNames){const rows=sheetRows(wb.Sheets[sn]);let h=-1,c;
+    for(let i=0;i<Math.min(rows.length,40);i++){const H=rows[i].map(x=>x??'');const cC=findCol(H,C_CPT),cD=findCol(H,C_DEB),cCr=findCol(H,C_CRE),cM=findCol(H,C_MNT);
+      if(cC>=0&&(cD>=0||cCr>=0||cM>=0)){h=i;c={cC,cD,cCr,cM,cF:findCol(H,C_FIL),cE:findCol(H,C_CEN),cDa:findCol(H,C_DATE),cMo:findCol(H,C_MOIS)};break}}
+    if(h<0)continue;st.feuilles.push(sn);
+    for(let i=h+1;i<rows.length;i++){const row=rows[i];let cpt=row[c.cC];if(cpt==null)continue;cpt=String(cpt).replace(/[\s.]/g,'');const mm=cpt.match(/^\d+/);if(!mm)continue;cpt=mm[0];
+      if(!/^[67]/.test(cpt)){st.bilan++;continue}
+      let pm=null;if(c.cMo>=0)pm=parseMonth(row[c.cMo]);if(!pm&&c.cDa>=0)pm=parseMonth(row[c.cDa]);if(!pm&&c.cMo<0&&c.cDa<0)pm={y:null,m:o.mois};
+      if(!pm||pm.m<1||pm.m>12){st.date++;continue}if(pm.y&&pm.y!==S.exercice){st.annee++;continue}
+      let raw;if(c.cD>=0||c.cCr>=0)raw=num(c.cD>=0?row[c.cD]:0)-num(c.cCr>=0?row[c.cCr]:0);
+      else{const v=num(row[c.cM]);raw=o.sens==='dp'?v:(cpt[0]==='6'?v:-v)}
+      if(!raw){st.zero++;continue}
+      const fil=c.cF>=0&&row[c.cF]!=null&&String(row[c.cF]).trim()?String(row[c.cF]).trim():o.fil;const cen=c.cE>=0&&row[c.cE]!=null?String(row[c.cE]).trim():'';
+      const k=`${fil}|${cpt}|${cen}`;(acc[k]||(acc[k]=Z()))[pm.m-1]+=raw;st.lignes++;st.fil.add(fil);st.mois.add(pm.m)}}
+  if(!st.lignes){S.lastLog=`Aucune ligne retenue. Feuilles reconnues : ${st.feuilles.join(', ')||'aucune (en-têtes Compte + Débit/Crédit ou Montant introuvables)'}.\nIgnorées : ${st.bilan} bilan, ${st.annee} autre exercice, ${st.date} sans date/mois.`;save();rReel();return toast('Aucune ligne importée')}
+  if(o.repl)for(const k in S.reelC){const f=k.split('|')[0];if(st.fil.has(f)){st.mois.forEach(m=>S.reelC[k][m-1]=0);if(S.reelC[k].every(x=>!x))delete S.reelC[k]}}
+  for(const k in acc){ensureFil(k.split('|')[0]);const c=k.split('|')[2];if(c&&!S.centres.includes(c))S.centres.push(c);S.reelC[k]=addA(S.reelC[k]||Z(),acc[k])}
+  const mo=[...st.mois].sort((a,b)=>a-b).map(m=>MOIS[m-1]).join(', ');
+  S.lastLog=`Import du ${new Date().toLocaleString('fr-FR')} — ${$('rFile').files[0].name}\n${st.lignes} écritures retenues · filiale(s) : ${[...st.fil].join(', ')} · mois : ${mo}\nIgnorées : ${st.bilan} lignes de bilan (classes 1-5), ${st.annee} hors exercice ${S.exercice}, ${st.date} sans date exploitable, ${st.zero} à zéro.`;
+  save();renderAll();toast(`${st.lignes} écritures importées`)}
+
+/* ============ PARAMÈTRES ============ */
+function rPar(){const el=$('s-par');
+  el.innerHTML=`<div class="grid2"><div class="card"><h2>Filiales</h2><table><thead><tr><th style="text-align:left">Code</th><th style="text-align:left">Raison sociale</th><th></th></tr></thead><tbody>
+   ${S.filiales.map((f,i)=>`<tr><td class="l">${esc(f.code)}</td><td class="l"><input value="${esc(f.nom)}" onchange="S.filiales[${i}].nom=this.value;save();renderHeader()" style="width:100%"></td><td><button class="btn dan sm" onclick="delFil(${i})">Suppr.</button></td></tr>`).join('')}
+   </tbody></table><div class="row" style="margin-top:10px"><input id="nfC" placeholder="Code (ex. F01)" style="width:120px"><input id="nfN" placeholder="Raison sociale" style="flex:1"><button class="btn" onclick="addFil()">Ajouter</button></div>
+   <h2 style="margin-top:18px">Sections analytiques</h2><p class="note">${centres().map(esc).join(' · ')||'Aucune'} </p><div class="row"><input id="ncC" placeholder="Nouvelle section (ex. DG, PROD)"><button class="btn sec" onclick="addCen()">Ajouter</button></div></div>
+  <div class="card"><h2>Réglages</h2><div class="row"><div><label>Seuil de tolérance des écarts (%)</label><input type="number" min="0" step="0.5" value="${S.seuil}" onchange="S.seuil=+this.value;save()" style="width:90px"></div></div>
+   <h2 style="margin-top:14px">Sauvegarde</h2><p class="note">Les données sont stockées dans ce navigateur (localStorage). Exportez régulièrement une sauvegarde JSON, notamment pour changer de poste ou d'exercice.</p>
+   <div class="row"><button class="btn" onclick="backup()">Exporter la sauvegarde (.json)</button><label class="btn sec" style="margin:0">Restaurer…<input type="file" accept=".json" style="display:none" onchange="restore(this)"></label></div>
+   <div class="row"><button class="btn sec" onclick="loadDemo()">Charger la démo</button><button class="btn dan" onclick="resetAll()">Tout réinitialiser</button></div></div></div>
+  <div class="card"><h2>Rubriques budgétaires et correspondance CGNC<span class="hint">préfixes de comptes séparés par des virgules — le préfixe le plus long l'emporte</span></h2>
+   <div class="tw"><table><thead><tr><th>Code</th><th style="text-align:left">Libellé</th><th>Nature</th><th>Bloc</th><th style="text-align:left">Comptes (préfixes)</th><th></th></tr></thead><tbody>
+   ${S.rubriques.map((r,i)=>`<tr><td><input value="${esc(r.code)}" style="width:70px" onchange="renRub(${i},this.value)"></td><td><input value="${esc(r.lib)}" style="width:320px" onchange="S.rubriques[${i}].lib=this.value;save()"></td>
+   <td><select onchange="S.rubriques[${i}].nature=this.value;save()"><option value="P" ${r.nature==='P'?'selected':''}>Produit</option><option value="C" ${r.nature==='C'?'selected':''}>Charge</option></select></td>
+   <td><select onchange="S.rubriques[${i}].groupe=this.value;save()">${Object.entries({EXP:'Exploitation',FIN:'Financier',NC:'Non courant',IS:'Impôt'}).map(([k,v])=>`<option value="${k}" ${r.groupe===k?'selected':''}>${v}</option>`).join('')}</select></td>
+   <td><input value="${esc(r.prefixes)}" style="width:100%;min-width:260px" onchange="S.rubriques[${i}].prefixes=this.value;mapCache={};save()"></td>
+   <td><button class="btn sec sm" onclick="mvRub(${i},-1)">↑</button> <button class="btn sec sm" onclick="mvRub(${i},1)">↓</button> <button class="btn dan sm" onclick="delRub(${i})">Suppr.</button></td></tr>`).join('')}
+   </tbody></table></div><div class="row" style="margin-top:10px"><button class="btn" onclick="addRub()">Ajouter une rubrique</button><button class="btn sec" onclick="if(confirm('Rétablir les rubriques CGNC par défaut ?')){S.rubriques=JSON.parse(JSON.stringify(DEF_RUB));mapCache={};save();rPar()}">Rubriques par défaut</button></div>
+   <p class="note">Astuce : pour un suivi plus fin, scindez une rubrique (ex. « Locations » = 6131, « Honoraires » = 6136, « Transport » = 6142…) en ajoutant des rubriques avec des préfixes plus longs.</p></div>`}
+function addFil(){const c=$('nfC').value.trim(),n=$('nfN').value.trim();if(!c)return toast('Code requis');if(S.filiales.some(f=>f.code===c))return toast('Code déjà utilisé');S.filiales.push({code:c,nom:n||c});save();renderAll()}
+function delFil(i){const c=S.filiales[i].code;if(!confirm(`Supprimer la filiale ${c} ainsi que son budget, son réalisé et ses commentaires ?`))return;S.filiales.splice(i,1);
+  for(const o of[S.budget,S.reelC,S.comments])for(const k in o)if(k.startsWith(c+'|'))delete o[k];save();renderAll()}
+function addCen(){const c=$('ncC').value.trim();if(c&&!S.centres.includes(c)){S.centres.push(c);save();renderAll()}}
+function addRub(){let i=1;while(S.rubriques.some(r=>r.code==='R'+i))i++;S.rubriques.push({code:'R'+i,lib:'Nouvelle rubrique',nature:'C',groupe:'EXP',prefixes:''});mapCache={};save();rPar()}
+function delRub(i){const r=S.rubriques[i];if(!confirm(`Supprimer la rubrique « ${r.lib} » et son budget ?`))return;for(const k in S.budget)if(k.split('|')[1]===r.code)delete S.budget[k];S.rubriques.splice(i,1);mapCache={};save();rPar()}
+function mvRub(i,d){const j=i+d;if(j<0||j>=S.rubriques.length)return;[S.rubriques[i],S.rubriques[j]]=[S.rubriques[j],S.rubriques[i]];save();rPar()}
+function renRub(i,v){v=v.trim().toUpperCase().replace(/[|]/g,'');const old=S.rubriques[i].code;if(!v||S.rubriques.some((r,j)=>j!==i&&r.code===v)){toast('Code invalide ou déjà utilisé');return rPar()}
+  for(const o of[S.budget])for(const k of Object.keys(o)){const p=k.split('|');if(p[1]===old){p[1]=v;o[p.join('|')]=o[k];delete o[k]}}
+  for(const k of Object.keys(S.comments)){const p=k.split('|');if(p[2]===old){p[2]=v;S.comments[p.join('|')]=S.comments[k];delete S.comments[k]}}
+  S.rubriques[i].code=v;mapCache={};save()}
+function backup(){const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`suivi_budget_${S.exercice}_${new Date().toISOString().slice(0,10)}.json`;a.click()}
+function restore(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{try{const d=JSON.parse(e.target.result);if(!d.rubriques)throw 0;S=d;const df=defState();for(const k in df)if(S[k]===undefined)S[k]=df[k];mapCache={};save();renderAll();toast('Sauvegarde restaurée')}catch(x){toast('Fichier de sauvegarde invalide')}};r.readAsText(f)}
+function resetAll(){if(!confirm('Effacer toutes les données (filiales, budget, réalisé, commentaires) ?'))return;S=defState();mapCache={};save();renderAll()}
+
+
+/* ============ AIDE & DICTIONNAIRE ============ */
+const GLOSS=[
+ ['Budget','Concept',"Objectifs chiffrés (produits et charges) arrêtés pour l'exercice, ventilés par mois, filiale, rubrique et éventuellement section analytique. Saisi en montants positifs."],
+ ['Réalisé','Concept',"Montants effectivement comptabilisés, issus du grand livre ou de la balance (comptes de classes 6 et 7), rattachés aux rubriques par la table de correspondance."],
+ ['Écart','Indicateur',"Différence entre le réalisé et le budget.",'Écart = Réalisé − Budget'],
+ ['Écart en %','Indicateur',"Écart rapporté au budget de la période.",'% = (Réalisé − Budget) / |Budget|'],
+ ['Écart favorable','Statut',"Écart qui améliore le résultat : produit supérieur au budget, ou charge inférieure au budget, au-delà du seuil de tolérance. Affiché en vert."],
+ ['Écart défavorable','Statut',"Écart qui dégrade le résultat : produit inférieur au budget, ou charge supérieure au budget, au-delà du seuil de tolérance. Affiché en rouge."],
+ ['Conforme','Statut',"Écart en valeur absolue inférieur ou égal au seuil de tolérance (Paramètres, 5 % par défaut) : pas d'action requise."],
+ ['Seuil de tolérance','Paramètre',"Pourcentage d'écart en dessous duquel une rubrique est jugée conforme. Réglable dans Paramètres."],
+ ['Mois de clôture','Paramètre',"Dernier mois pris en compte dans les cumuls et l'atterrissage. En mode « Auto », c'est le dernier mois pour lequel un réalisé a été importé."],
+ ['Cumul (YTD)','Indicateur',"Total depuis janvier jusqu'au mois de clôture inclus (Year To Date)."],
+ ['Budget annuel','Indicateur',"Total des 12 mois budgétés."],
+ ['Atterrissage (forecast)','Indicateur',"Estimation de fin d'année : réalisé cumulé à date, complété par le budget des mois restants.",'Atterrissage = Réalisé cumulé + Budget (mois suivants → décembre)'],
+ ['Écart d’atterrissage','Indicateur',"Écart prévisionnel de fin d'année par rapport au budget annuel.",'Atterrissage − Budget annuel'],
+ ['Taux de réalisation / consommation','Indicateur',"Part du budget annuel déjà réalisée. Pour une charge, c'est le taux de consommation du budget.",'Réalisé cumulé / Budget annuel'],
+ ["Impact sur le résultat",'Indicateur',"Effet de l'écart cumulé sur le résultat : positif = favorable. Pour une charge, l'impact est l'opposé de l'écart.",'Produit : R − B · Charge : B − R'],
+ ['Rubrique budgétaire','Structure',"Regroupement de comptes suivi dans le budget (ex. Charges de personnel = comptes 617). Chaque rubrique a une nature (produit/charge) et un bloc (exploitation, financier, non courant, impôt)."],
+ ['Nature','Structure',"Produit (P) ou Charge (C). Détermine le sens de lecture des écarts et l'orientation des montants importés (charge : débit − crédit ; produit : crédit − débit)."],
+ ['Bloc','Structure',"Niveau du CPC auquel appartient la rubrique : Exploitation, Financier, Non courant ou Impôt sur les résultats."],
+ ['Section analytique','Structure',"Axe complémentaire (centre de coût, département, projet, site…). Optionnel : alimenté par la colonne Section / Centre de coût des fichiers importés."],
+ ['Filiale / Consolidé','Structure',"Le budget et le réalisé sont tenus par filiale. La vue « Consolidé » additionne toutes les filiales (cumul simple, sans élimination des opérations intragroupe)."],
+ ['Table de correspondance','Structure',"Association préfixes de comptes → rubrique (Paramètres). Le préfixe le plus long l'emporte : 6136 peut être isolé de 613."],
+ ['Compte non affecté','Contrôle',"Compte de classe 6 ou 7 importé sans rubrique correspondante. À affecter dans l'onglet Réalisé, sinon il est exclu du reporting."],
+ ['CGNC','Référentiel',"Code Général de Normalisation Comptable (Maroc). Classe 6 = charges, classe 7 = produits ; 61/71 exploitation, 63/73 financier, 65/75 non courant, 67 impôt sur les résultats."],
+ ["Résultat d'exploitation",'Agrégat',"Produits d'exploitation − Charges d'exploitation."],
+ ['Résultat financier','Agrégat',"Produits financiers − Charges financières."],
+ ['Résultat courant','Agrégat',"Résultat d'exploitation + Résultat financier."],
+ ['Résultat non courant','Agrégat',"Produits non courants − Charges non courantes."],
+ ['Résultat net','Agrégat',"Résultat courant + Résultat non courant − Impôts sur les résultats."],
+ ['Justification d’écart','Contrôle',"Commentaire saisi sur une rubrique (mois ou cumul) expliquant l'écart et le plan d'action. Repris dans l'export Excel et les points d'attention."],
+ ['Révision budgétaire / reprévision','Concept',"Mise à jour du budget en cours d'année. Ici, l'atterrissage joue ce rôle ; pour figer une révision, exportez une sauvegarde JSON avant de modifier le budget."]
+];
+function rAide(){const el=$('s-aide');const lst=a=>a.map(x=>`<code>${esc(x)}</code>`).join(', ');
+  el.innerHTML=`<div class="card help"><div class="row noprint" style="justify-content:space-between"><h2 style="margin:0">Aide &amp; dictionnaire</h2><button class="btn sec" onclick="window.print()">Imprimer / PDF</button></div>
+  <p class="toc noprint"><a href="#h-mode">Mode d'emploi</a><a href="#h-ecran">Les écrans</a><a href="#h-gloss">Dictionnaire des termes</a><a href="#h-data">Dictionnaire des données</a><a href="#h-rub">Rubriques et comptes</a><a href="#h-faq">Questions fréquentes</a></p></div>
+
+  <div class="card help" id="h-mode"><h2>1. Mode d'emploi — mise en route</h2><div class="steps">
+   <div class="step"><h4>Paramétrer</h4>Onglet <b>Paramètres</b> : créer les filiales (code + raison sociale), régler le seuil de tolérance, vérifier les rubriques et leurs préfixes de comptes CGNC. Ajouter les sections analytiques si besoin.</div>
+   <div class="step"><h4>Saisir le budget</h4>Onglet <b>Budget</b> : choisir une filiale en haut, puis saisir ou <b>coller depuis Excel</b> (Ctrl+V sur la 1<sup>re</sup> cellule). « ÷12 » répartit un montant annuel. Ou télécharger le <b>modèle Excel</b>, le remplir et l'importer.</div>
+   <div class="step"><h4>Importer le réalisé</h4>Onglet <b>Réalisé</b> : importer l'extraction du grand livre (SAP FBL3N, FAGLL03…) ou la balance des mouvements du mois. Choisir la filiale si le fichier n'a pas de colonne Société.</div>
+   <div class="step"><h4>Affecter les comptes</h4>Si des <b>comptes non affectés</b> apparaissent, les rattacher à une rubrique : la correspondance est mémorisée pour les imports suivants.</div>
+   <div class="step"><h4>Analyser</h4><b>Tableau de bord</b> pour la vue d'ensemble, <b>Reporting B/R</b> pour le détail, <b>Analyse des écarts</b> pour la matrice mensuelle. Cliquer une rubrique ouvre le détail par compte.</div>
+   <div class="step"><h4>Justifier et diffuser</h4>Saisir les justifications d'écarts et plans d'action, puis <b>Exporter Excel</b> ou <b>Imprimer / PDF</b> le reporting pour la direction.</div>
+   <div class="step"><h4>Clôture mensuelle</h4>Chaque mois : importer le nouveau mois (l'option « Remplacer » évite les doublons), vérifier les non-affectés, commenter les écarts, exporter le reporting.</div>
+   <div class="step"><h4>Sauvegarder</h4>Les données sont dans le navigateur. <b>Exporter la sauvegarde JSON</b> après chaque clôture ; la restaurer pour changer de poste ou d'exercice.</div>
+  </div>
+  <h3>Filtres en haut d'écran</h3><ul><li><b>Exercice</b> : année analysée (les écritures d'une autre année sont ignorées à l'import).</li><li><b>Filiale</b> : une filiale ou le consolidé.</li><li><b>Section analytique</b> : toutes, sans section, ou une section donnée.</li><li><b>Mois de clôture</b> : borne des cumuls et de l'atterrissage (Auto = dernier mois importé).</li></ul></div>
+
+  <div class="card help" id="h-ecran"><h2>2. Les écrans</h2><div class="tw" style="max-height:none"><table class="gl"><tbody>
+   <tr><td>Tableau de bord</td><td>Synthèse</td><td>Indicateurs cumulés (CA, charges, résultats), atterrissage, graphique mensuel au choix, impact des écarts par rubrique, points d'attention (rubriques défavorables + justifications).</td></tr>
+   <tr><td>Reporting B/R</td><td>Détail</td><td>Pour chaque rubrique et agrégat : mois, cumul, budget annuel, atterrissage, écarts, statut, taux de réalisation. Export Excel (feuilles Reporting et Mensuel) et impression.</td></tr>
+   <tr><td>Analyse des écarts</td><td>Contrôle</td><td>Matrice rubriques × mois colorée selon le statut. Clic sur une cellule : budget, réalisé, détail par compte, saisie de la justification. Un point bleu signale une justification existante.</td></tr>
+   <tr><td>Comparatif filiales</td><td>Groupe</td><td>Produits, charges, résultat d'exploitation et résultat net de chaque filiale et du consolidé, avec graphique.</td></tr>
+   <tr><td>Budget</td><td>Saisie</td><td>Grille mensuelle éditable (filiale sélectionnée), totaux et résultat budgété, import et modèle Excel. En consolidé : lecture seule.</td></tr>
+   <tr><td>Réalisé</td><td>Import</td><td>Import GL/balance, journal du dernier import, comptes non affectés, tableau du réalisé par rubrique, effacement.</td></tr>
+   <tr><td>Paramètres</td><td>Configuration</td><td>Filiales, sections, seuil, rubriques et correspondance CGNC, sauvegarde/restauration, démo, réinitialisation.</td></tr>
+  </tbody></table></div></div>
+
+  <div class="card help" id="h-gloss"><div class="row" style="justify-content:space-between"><h2 style="margin:0">3. Dictionnaire des termes</h2><input id="gSearch" class="noprint" placeholder="Rechercher un terme…" style="width:260px"></div>
+   <div class="tw" style="max-height:none"><table class="gl"><thead><tr><th style="text-align:left">Terme</th><th style="text-align:left">Type</th><th style="text-align:left">Définition</th></tr></thead><tbody id="gBody">
+   ${GLOSS.map(g=>`<tr data-s="${esc(norm(g.join(' ')))}"><td>${esc(g[0])}</td><td>${esc(g[1])}</td><td>${esc(g[2])}${g[3]?`<br><span class="formula">${esc(g[3])}</span>`:''}</td></tr>`).join('')}
+   </tbody></table></div></div>
+
+  <div class="card help" id="h-data"><h2>4. Dictionnaire des données — fichiers d'import</h2>
+   <p class="note">Les en-têtes sont reconnus sans tenir compte des majuscules, accents ni ponctuation. La ligne d'en-tête peut être précédée de lignes de titre (jusqu'à 40 lignes). Toutes les feuilles du classeur sont lues.</p>
+   <h3>Fichier du réalisé (grand livre / balance)</h3><div class="tw" style="max-height:none"><table class="gl"><thead><tr><th style="text-align:left">Champ</th><th style="text-align:left">Obligatoire</th><th style="text-align:left">En-têtes reconnus · règle</th></tr></thead><tbody>
+    <tr><td>Compte</td><td>Oui</td><td>${lst(C_CPT)} — seuls les comptes commençant par 6 ou 7 sont retenus ; espaces et points supprimés.</td></tr>
+    <tr><td>Débit / Crédit</td><td>Oui*</td><td>${lst(C_DEB)} / ${lst(C_CRE)} — charge = débit − crédit ; produit = crédit − débit.</td></tr>
+    <tr><td>Montant</td><td>Oui*</td><td>${lst(C_MNT)} — utilisé si pas de Débit/Crédit. Préciser à l'import : « Débit + / Crédit − » (convention SAP) ou « déjà orienté ».</td></tr>
+    <tr><td>Période / Mois</td><td>Non</td><td>${lst(C_MOIS)} — 1 à 12, P03, 03/2026, 2026-03, « mars »…</td></tr>
+    <tr><td>Date</td><td>Non</td><td>${lst(C_DATE)} — jj/mm/aaaa, aaaa-mm-jj ou date Excel. Sans période ni date : mois choisi à l'import.</td></tr>
+    <tr><td>Filiale</td><td>Non</td><td>${lst(C_FIL)} — sinon filiale choisie à l'import ; un code inconnu crée la filiale.</td></tr>
+    <tr><td>Section</td><td>Non</td><td>${lst(C_CEN)}</td></tr>
+   </tbody></table></div><p class="note">* Débit/Crédit <i>ou</i> Montant. Montants acceptés : 1 234,56 · 1.234,56 · 1,234.56 · 1 234,56- (signe SAP en fin) · (1 234,56).</p>
+   <h3>Fichier du budget</h3><div class="tw" style="max-height:none"><table class="gl"><thead><tr><th style="text-align:left">Champ</th><th style="text-align:left">Obligatoire</th><th style="text-align:left">En-têtes reconnus · règle</th></tr></thead><tbody>
+    <tr><td>Rubrique</td><td>Oui*</td><td>${lst(C_RUB)} — code (CA, PER…) ou libellé exact de la rubrique.</td></tr>
+    <tr><td>Compte</td><td>Oui*</td><td>${lst(C_CPT)} — rattaché à la rubrique via la table de correspondance ; plusieurs comptes d'une même rubrique s'additionnent.</td></tr>
+    <tr><td>12 colonnes mois</td><td>Oui**</td><td>Jan…Déc, Janvier…Décembre, M01…M12, P01…P12, 1…12, 202601…202612.</td></tr>
+    <tr><td>Mois + Montant</td><td>Oui**</td><td>Format « long » : une ligne par mois, colonnes ${lst(C_MOIS)} et ${lst(C_MNT)}.</td></tr>
+    <tr><td>Filiale / Section</td><td>Non</td><td>Comme pour le réalisé ; sinon filiale choisie à l'import.</td></tr>
+   </tbody></table></div><p class="note">* Rubrique <i>ou</i> Compte. ** 12 colonnes mois <i>ou</i> format long. Montants budgétés en positif pour les produits comme pour les charges. Les lignes « Total » sont ignorées.</p>
+   <h3>Sauvegarde JSON</h3><p class="note">Contient l'exercice, le seuil, les filiales, sections, rubriques, budget (par filiale | rubrique | section), réalisé (par filiale | compte | section, montants débit − crédit) et justifications.</p></div>
+
+  <div class="card help" id="h-rub"><h2>5. Rubriques et comptes (paramétrage actuel)</h2><div class="tw" style="max-height:none"><table class="gl"><thead><tr><th style="text-align:left">Rubrique</th><th style="text-align:left">Code · nature · bloc</th><th style="text-align:left">Préfixes de comptes CGNC</th></tr></thead><tbody>
+   ${S.rubriques.map(r=>`<tr><td>${esc(r.lib)}</td><td>${esc(r.code)} · ${r.nature==='P'?'Produit':'Charge'} · ${{EXP:'Exploitation',FIN:'Financier',NC:'Non courant',IS:'Impôt'}[r.groupe]||r.groupe}</td><td>${esc(r.prefixes)||'<i>aucun</i>'}</td></tr>`).join('')}
+   </tbody></table></div></div>
+
+  <div class="card help" id="h-faq"><h2>6. Questions fréquentes</h2><ul>
+   <li><b>J'ai importé deux fois le même mois.</b> Avec l'option « Remplacer le réalisé des filiales/mois importés » cochée, le second import écrase le premier. Sinon, effacer le réalisé de la filiale et réimporter.</li>
+   <li><b>Un compte n'apparaît pas dans le reporting.</b> Il est probablement non affecté (onglet Réalisé) ou hors classes 6/7.</li>
+   <li><b>J'ai modifié les préfixes d'une rubrique.</b> Le réalisé est recalculé immédiatement, sans réimport : il est stocké par compte.</li>
+   <li><b>Le budget n'est pas modifiable.</b> Sélectionner une filiale (et une section si le budget est ventilé par section).</li>
+   <li><b>Le consolidé élimine-t-il l'intragroupe ?</b> Non, c'est une addition des filiales. Pour neutraliser l'intragroupe, isoler les comptes concernés dans une rubrique dédiée.</li>
+   <li><b>Mes données sont-elles envoyées sur GitHub ?</b> Non. Elles restent dans le navigateur de l'utilisateur ; chaque poste a ses propres données. Partager via la sauvegarde JSON.</li>
+   <li><b>Excel ou graphiques indisponibles.</b> Les bibliothèques sont chargées depuis internet (cdnjs) : vérifier la connexion.</li>
+  </ul></div>`;
+  $('gSearch').oninput=e=>{const q=norm(e.target.value);document.querySelectorAll('#gBody tr').forEach(tr=>tr.style.display=!q||tr.dataset.s.includes(q)?'':'none')};
+}
+
+/* ============ DÉMO ============ */
+function loadDemo(){if(S.filiales.length&&!confirm('Remplacer les données actuelles par la démo ?'))return;
+  S=defState();S.exercice=new Date().getFullYear();let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  S.filiales=[{code:'F01',nom:'Filiale Industrie'},{code:'F02',nom:'Filiale Services'},{code:'F03',nom:'Filiale Distribution'}];
+  const base={CA:24e6,APE:6e5,RPE:2e5,ACM:5e6,ACF:4.2e6,ACE:3.6e6,IMT:3e5,PER:5.4e6,ACX:2e5,DOT:1.3e6,PFI:1e5,CFI:5e5,PNC:5e4,CNC:1e5,IS:9e5};
+  const scale={F01:1,F02:.55,F03:.8},season=[.07,.075,.085,.08,.085,.09,.08,.06,.085,.09,.09,.11];
+  const bias={F01:{ACE:.22,PER:.06},F02:{CA:-.14,ACF:.09},F03:{CA:.06,ACM:.12,DOT:-.08}};const lastM=Math.min(new Date().getMonth()+1,11);
+  for(const f of S.filiales)for(const r of S.rubriques){const an=base[r.code]*scale[f.code];const flat=['PER','DOT','IMT','IS'].includes(r.code);
+    const b=season.map(s=>Math.round(an*(flat?1/12:s)/1000)*1000);S.budget[`${f.code}|${r.code}|`]=b;
+    const cpt=(r.prefixes.split(',')[0]+'1').padEnd(8,'0');const bi=(bias[f.code]||{})[r.code]||0;
+    const re=b.map((v,i)=>i<lastM?Math.round(v*(1+bi+(rnd()-.5)*.1)):0);S.reelC[`${f.code}|${cpt}|`]=re.map(v=>r.nature==='C'?v:-v)}
+  S.reelC['F02|74110000|']=Z().map((_,i)=>i<lastM?-15000:0);
+  S.comments['*|*|ACE|Y']='Hausse des honoraires de conseil (projet ERP) sur F01 — non budgétée, à reprévoir en révision budgétaire.';
+  S.lastLog='Données de démonstration chargées (3 filiales). Le compte 74110000 est volontairement non affecté pour illustrer la correspondance.';
+  mapCache={};F.fil='*';F.cen='*';save();renderAll();toast('Démo chargée')}
+
+/* ============ INIT ============ */
+load();renderAll();
+</script>
+</body>
+</html>
